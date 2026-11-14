@@ -5,17 +5,7 @@ class has a public `string HandleHttp(string method, string path, NameValueColle
 its requests in `string[] HttpHelp()`. Without such a mod nothing calls them. Reads are GET; changes are POST, and
 each change does exactly what the CREW TOOLS window's button does.
 
-| Request | What it does |
-|---|---|
-| `GET /crew/players` | Everyone known: id (Steam id, as text), name, online, banned, switches, trusted, passes, spent and left of the cap |
-| `GET /crew/now` | Who's in the game now, where, and the protected base they're in |
-| `GET /crew/catches?lines=40` | Unanswered cheating popups, money held for buildings, and the cheats log's last lines |
-| `GET /crew/settings` | Protected bases and their sizes, the spending cap, cleanup, welcome, server name, new-player switches |
-| `POST /crew/players/modify?id=` | build\|demolish\|sell\|shop\|capsules=0\|1, trust=0\|1, pass=<Base>&passOn=0\|1, resetSpending=1, restrict=1, defaults=1 |
-| `POST /crew/players/remove?id=&ban=1` | Kick, or ban (what they built is removed and refunded) |
-| `POST /crew/players/unban?id=` | Unban: they can join again |
-| `POST /crew/settings/modify` | zone=<Base>&on=0\|1, zone=<Base>&metres=N, cap=N, name=, cleanup=0\|1, cleanupMinutes=N |
-| `POST /crew/cleanup` | The loose-capsule cleanup in one minute (its warning goes to crew chat now) |
+The searchable version of this page is the [API page](https://swheettaos.github.io/crewtools/api.html).
 
 Through [LunarLink](https://swheettaos.github.io/lunarlink/) these answer on `http://127.0.0.1:8765/`, and a `POST` (a
 change) needs its `allow-writes` file. `id` is a player's Steam ID, as `/crew/players` lists it (as text). Every answer
@@ -25,15 +15,36 @@ is JSON; a refused change answers `{"ok": false, "reason": "..."}`.
 A=127.0.0.1:8765
 ```
 
-## Each request
+| Request | What it does |
+|---|---|
+| **Players** | |
+| [`GET /crew/players`](#get-crewplayers) | Everyone known: id (Steam id, as text), name, online, banned, switches, trusted, passes, spent and left of the cap |
+| [`POST /crew/players/modify`](#post-crewplayersmodify) | build\|demolish\|sell\|shop\|capsules=0\|1, trust=0\|1, pass=<Base>&passOn=0\|1, resetSpending=1, restrict=1, defaults=1 |
+| [`POST /crew/players/remove`](#post-crewplayersremove) | Kick, or ban (what they built is removed and refunded) |
+| [`POST /crew/players/unban`](#post-crewplayersunban) | Unban: they can join again |
+| **In the game** | |
+| [`GET /crew/now`](#get-crewnow) | Who's in the game now, where, and the protected base they're in |
+| [`GET /crew/catches`](#get-crewcatches) | Unanswered cheating popups, money held for buildings, and the cheats log's last lines |
+| **Settings** | |
+| [`GET /crew/settings`](#get-crewsettings) | Protected bases and their sizes, the spending cap, cleanup, welcome, server name, new-player switches |
+| [`POST /crew/settings/modify`](#post-crewsettingsmodify) | zone=<Base>&on=0\|1, zone=<Base>&metres=N, cap=N, name=, cleanup=0\|1, cleanupMinutes=N |
+| [`POST /crew/cleanup`](#post-crewcleanup) | The loose-capsule cleanup in one minute (its warning goes to crew chat now) |
+
+## Players
 
 ### `GET /crew/players`
 
-Everyone Crew Tools knows: online or not, banned, trusted, their five switches, their base passes, and how much of the
-30-minute cap they've spent.
+Everyone Crew Tools knows: online or not, banned, trusted, their five switches, their base passes, and how much of the 30-minute spending cap they've spent and have left.
 
-**What it's for:** the roster behind any tool: a host dashboard, a script that finds who's close to the cap, or the
-`id` you need for every change below.
+**What it's for:** The roster behind any tool: a host dashboard, a script that finds who's close to the cap, or the `id` you need for every change.
+
+**Example**
+
+```http
+GET /crew/players
+```
+
+**Answer**
 
 ```json
 {"cap": 100000, "players": [{"id": "76561190000000001", "name": "Crewmate", "online": true, "trusted": false, "banned": false,
@@ -41,23 +52,152 @@ Everyone Crew Tools knows: online or not, banned, trusted, their five switches, 
   "passes": ["North"], "spent": 12500, "left": 87500}]}
 ```
 
+**Notes**
+
+- `id` is the player's Steam ID as text (it doesn't fit a JSON number).
+- `left` is `null` for a trusted player: no cap.
+
+### `POST /crew/players/modify`
+
+Change a player, exactly as the Players tab's buttons do: their switches, trust, base passes, spending, or all switches off. Several changes can go in one request.
+
+**What it's for:** A moderation script (restrict someone the moment they're caught), giving a friend a pass for an event, or resetting a builder's cap after a big planned build.
+
+Changes the game: needs the `allow-writes` file of the mod serving it.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | Steam ID | - | The player, as `/crew/players` lists them |
+| `build, demolish, sell, shop, capsules` | 0\|1 | - | Switch one permission off or on |
+| `trust` | 0\|1 | - | Trusted players have no spending cap |
+| `pass, passOn` | Base, 0\|1 | passOn=1 | Let them work in a protected base (North, South, East or West), or take it back |
+| `resetSpending` | 1 | - | Give them their full 30-minute cap again |
+| `restrict` | 1 | - | Every switch off |
+| `defaults` | 1 | - | Back to the new-player switches |
+
+**Example**
+
+```http
+POST /crew/players/modify?id=76561190000000001&pass=South&passOn=1&trust=1
+```
+
+**Answer**
+
+```json
+{"ok": true, "done": ["trusted", "South pass given"],
+ "player": {"id": "76561190000000001", "name": "Crewmate", "online": true, "trusted": true, "banned": false,
+  "switches": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true},
+  "passes": ["North", "South"], "spent": 12500, "left": null}}
+```
+
+**Errors**
+
+- `{"ok":false,"reason":"id= is required"}`
+- `"reason": "pass= is one of North, South, East, West"`
+
+### `POST /crew/players/remove`
+
+Kick a player (they can rejoin), or with `ban=1` ban them: everything they built is removed and refunded to the team, a piece at a time, and their vehicles refunded with every upgrade.
+
+**What it's for:** Acting on a catch from a tool, or a script that bans on a confirmed cheat.
+
+Changes the game: needs the `allow-writes` file of the mod serving it.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | Steam ID | - | The player |
+| `ban` | 1 | kick | `1`: ban instead of kick |
+
+**Example**
+
+```http
+POST /crew/players/remove?id=76561190000000002&ban=1
+```
+
+**Answer**
+
+```json
+{"ok": true, "done": "banned (what they built is being removed and refunded)"}
+```
+
+**Errors**
+
+- `"reason": "only while you host a game"`
+- `"reason": "<name> isn't in the game right now"`
+
+### `POST /crew/players/unban`
+
+Unban a player: they can join again.
+
+**What it's for:** Undoing a ban from a tool, for example after a false catch you've checked in the logs.
+
+Changes the game: needs the `allow-writes` file of the mod serving it.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | Steam ID | - | The banned player |
+
+**Example**
+
+```http
+POST /crew/players/unban?id=76561190000000002
+```
+
+**Answer**
+
+```json
+{"ok": true, "done": "unbanned: they can join again"}
+```
+
+**Errors**
+
+- `"reason": "<name> isn't banned"`
+
+## In the game
+
 ### `GET /crew/now`
 
-Who's in the game right now, where they are, and the protected base they're standing in (if any).
+Who's in the game right now, where they are, and the protected base they're standing in, if any.
 
-**What it's for:** a live overlay or map of your crew, or a script that reacts when someone walks into a base.
+**What it's for:** A live overlay or map of your crew, or a script that reacts when someone walks into a base.
+
+**Example**
+
+```http
+GET /crew/now
+```
+
+**Answer**
 
 ```json
 {"hosting": true, "players": [{"id": "76561190000000001", "name": "Crewmate", "pos": [12.4, 1993.1, -5.2], "protectedBase": "South"}]}
 ```
 
-### `GET /crew/catches?lines=40`
+### `GET /crew/catches`
 
-Cheating popups waiting for your answer, building money held for a building that hasn't come yet, and the last lines
-of `CrewPermissions.cheats.log`.
+Cheating popups waiting for your answer, building money held for a building that hasn't come yet, and the last lines of `CrewPermissions.cheats.log`.
 
-**What it's for:** a moderation tool: see catches without opening the game's window, and decide on them from a script
-or a phone. `lines` (default 40) is how much of the log to include.
+**What it's for:** A moderation tool: see catches without opening the game's window, and decide on them from a script or a phone.
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `lines` | int | 40 | How many lines of the cheats log to include |
+
+**Example**
+
+```http
+GET /crew/catches?lines=5
+```
+
+**Answer**
 
 ```json
 {"popups": [{"id": "76561190000000002", "name": "Speedy", "what": "cheat watch: moved at 48 m/s on foot (most 30)", "count": 1, "decided": false}],
@@ -65,12 +205,25 @@ or a phone. `lines` (default 40) is how much of the log to include.
  "log": ["... Speedy (76561190000000002): cheat watch: moved at 48 m/s on foot (most 30) ..."]}
 ```
 
+**Notes**
+
+- `what` is the reason as the popup shows it: a money catch such as "sent trick money of $5,000", or a cheat watch catch starting "cheat watch: ".
+
+## Settings
+
 ### `GET /crew/settings`
 
-The protected bases and their sizes, the spending cap, the cleanup, the welcome message, the server name, and what new
-players start with.
+The protected bases and their sizes, the spending cap, the cleanup, the welcome message, the server name, and what new players start with.
 
-**What it's for:** read the current rules before changing them, or show them on a dashboard.
+**What it's for:** Read the current rules before changing them, or show them on a dashboard.
+
+**Example**
+
+```http
+GET /crew/settings
+```
+
+**Answer**
 
 ```json
 {"zones": {"North": {"on": false, "metres": 150}, "South": {"on": true, "metres": 150}, "East": {"on": false, "metres": 150}, "West": {"on": false, "metres": 150}},
@@ -78,65 +231,64 @@ players start with.
  "name": "My Crew", "newPlayers": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true}}
 ```
 
-### `POST /crew/players/modify?id=`
-
-Change a player, exactly as the Players tab's buttons do. Any of, in one request:
-
-| Parameter | Does |
-|---|---|
-| `build`, `demolish`, `sell`, `shop`, `capsules` `=0\|1` | Switch one permission off or on |
-| `trust=0\|1` | Trusted players have no spending cap |
-| `pass=<Base>&passOn=0\|1` | Let them work in a protected base (North, South, East or West), or take it back |
-| `resetSpending=1` | Give them their full 30-minute cap again |
-| `restrict=1` | Every switch off |
-| `defaults=1` | Back to the new-player switches |
-
-**What it's for:** a moderation script (restrict someone the moment they're caught), giving a friend a pass for an
-event, or resetting a builder's cap after a big planned build.
-
-```bash
-curl -s -X POST "$A/crew/players/modify?id=76561190000000001&pass=South&passOn=1&trust=1"
-```
-
-### `POST /crew/players/remove?id=[&ban=1]`
-
-Kick a player (they can rejoin), or with `ban=1` ban them: everything they built is removed and refunded to the team, a
-piece at a time, and their vehicles refunded with every upgrade.
-
-**What it's for:** acting on a catch from a tool, or a script that bans on a confirmed cheat. Only while you host, and
-only a player in the game now.
-
-### `POST /crew/players/unban?id=`
-
-Unban: they can join again.
-
-**What it's for:** undoing a ban from a tool, for example after a false catch you've checked in the logs.
-
 ### `POST /crew/settings/modify`
 
-Change a rule, as the Bases, Rules and Server tabs do. Any of:
+Change a rule, as the Bases, Rules and Server tabs do. Several changes can go in one request.
 
-| Parameter | Does |
-|---|---|
-| `zone=<Base>&on=0\|1` | Protect a base, or open it |
-| `zone=<Base>&metres=N` | Its radius round the station |
-| `cap=N` | The spending cap per 30 minutes |
-| `name=` | Your server name |
-| `cleanup=0\|1`, `cleanupMinutes=N` | The loose-capsule cleanup, and how often |
+**What it's for:** Switching rules by time or event: open a base for a build party and protect it again after, raise the cap for a planned build, rename the server for the evening.
 
-**What it's for:** switching rules by time or event: open a base for a build party and protect it again after, raise
-the cap for a planned build, rename the server for the evening.
+Changes the game: needs the `allow-writes` file of the mod serving it.
 
-```bash
-curl -s -X POST "$A/crew/settings/modify?zone=North&on=1&metres=200"
+**Parameters**
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `zone, on` | Base, 0\|1 | - | Protect a base (North, South, East or West), or open it |
+| `zone, metres` | Base, number | - | Its radius round the station |
+| `cap` | number | - | The spending cap per 30 minutes |
+| `name` | text | - | Your server name |
+| `cleanup` | 0\|1 | - | The loose-capsule cleanup on or off |
+| `cleanupMinutes` | number | - | How often it runs |
+
+**Example**
+
+```http
+POST /crew/settings/modify?zone=North&on=1&metres=200
 ```
+
+**Answer**
+
+```json
+{"ok": true, "done": ["North protected on", "North zone 200 m"]}
+```
+
+**Errors**
+
+- `"reason": "zone= is one of North, South, East, West"`
 
 ### `POST /crew/cleanup`
 
-Start the loose-capsule cleanup in one minute (its warning goes to crew chat now).
+Start the loose-capsule cleanup in one minute; its warning goes to crew chat now.
 
-**What it's for:** tidying the world before you save or before an event, without waiting for the timer. The cleanup
-must be on (`cleanup=1`).
+**What it's for:** Tidying the world before you save or before an event, without waiting for the timer.
+
+Changes the game: needs the `allow-writes` file of the mod serving it.
+
+**Example**
+
+```http
+POST /crew/cleanup
+```
+
+**Answer**
+
+```json
+{"ok": true, "done": "cleanup in 1 minute; the warning is in crew chat now"}
+```
+
+**Errors**
+
+- `"reason": "the cleanup is off (settings: cleanup=1)"`
 
 ## Recipes
 
