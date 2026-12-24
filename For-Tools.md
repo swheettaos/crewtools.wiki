@@ -34,7 +34,7 @@ A=127.0.0.1:8765
 
 ### `GET /crew/players`
 
-Everyone Crew Tools knows: online or not, banned, trusted, their five switches, their base passes, and how much of the 30-minute spending cap they've spent and have left.
+Everyone Crew Tools knows: online or not, banned, trusted, their eleven switches, their base passes, and how much of the 30-minute spending cap they've spent and have left.
 
 **What it's for:** The roster behind any tool: a host dashboard, a script that finds who's close to the cap, or the `id` you need for every change.
 
@@ -48,7 +48,7 @@ GET /crew/players
 
 ```json
 {"cap": 100000, "players": [{"id": "76561190000000001", "name": "Crewmate", "online": true, "trusted": false, "banned": false,
-  "switches": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true},
+  "switches": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true, "drive": true, "configure": true, "take": true, "supply": true, "research": true, "creative": true},
   "passes": ["North"], "spent": 12500, "left": 87500}]}
 ```
 
@@ -70,7 +70,7 @@ Changes the game: needs the `allow-writes` file of the mod serving it.
 | Name | Type | Default | Meaning |
 |---|---|---|---|
 | `id` | Steam ID | - | The player, as `/crew/players` lists them |
-| `build, demolish, sell, shop, capsules` | 0\|1 | - | Switch one permission off or on |
+| `build, demolish, sell, shop, capsules, drive, configure, take, supply, research, creative` | 0\|1 | - | Switch one permission off or on |
 | `trust` | 0\|1 | - | Trusted players have no spending cap |
 | `pass, passOn` | Base, 0\|1 | passOn=1 | Let them work in a protected base (North, South, East or West), or take it back |
 | `resetSpending` | 1 | - | Give them their full 30-minute cap again |
@@ -88,7 +88,7 @@ POST /crew/players/modify?id=76561190000000001&pass=South&passOn=1&trust=1
 ```json
 {"ok": true, "done": ["trusted", "South pass given"],
  "player": {"id": "76561190000000001", "name": "Crewmate", "online": true, "trusted": true, "banned": false,
-  "switches": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true},
+  "switches": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true, "drive": true, "configure": true, "take": true, "supply": true, "research": true, "creative": true},
   "passes": ["North", "South"], "spent": 12500, "left": null}}
 ```
 
@@ -181,7 +181,7 @@ GET /crew/now
 
 ### `GET /crew/catches`
 
-Cheating popups waiting for your answer, building money held for a building that hasn't come yet, and the last lines of `CrewPermissions.cheats.log`.
+Cheating popups waiting for your answer, and the last lines of `CrewPermissions.cheats.log`.
 
 **What it's for:** A moderation tool: see catches without opening the game's window, and decide on them from a script or a phone.
 
@@ -201,13 +201,12 @@ GET /crew/catches?lines=5
 
 ```json
 {"popups": [{"id": "76561190000000002", "name": "Speedy", "what": "cheat watch: moved at 48 m/s on foot (most 30)", "count": 1, "decided": false}],
- "held": [{"id": "76561190000000001", "name": "Crewmate", "dollars": 50}],
  "log": ["... Speedy (76561190000000002): cheat watch: moved at 48 m/s on foot (most 30) ..."]}
 ```
 
 **Notes**
 
-- `what` is the reason as the popup shows it: a money catch such as "sent trick money of $5,000", or a cheat watch catch starting "cheat watch: ".
+- `what` is the reason as the popup shows it: a kilogram catch such as "sent selling dust of -50 kg", or a cheat watch catch starting "cheat watch: ".
 
 ## Settings
 
@@ -228,7 +227,7 @@ GET /crew/settings
 ```json
 {"zones": {"North": {"on": false, "metres": 150}, "South": {"on": true, "metres": 150}, "East": {"on": false, "metres": 150}, "West": {"on": false, "metres": 150}},
  "cap": 100000, "cleanup": true, "cleanupMinutes": 30, "welcome": true, "welcomeText": "Welcome to {server}, @{name}!",
- "name": "My Crew", "newPlayers": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true}}
+ "name": "My Crew", "newPlayers": {"build": true, "demolish": false, "sell": true, "shop": true, "capsules": true, "drive": true, "configure": true, "take": true, "supply": true, "research": true, "creative": true}}
 ```
 
 ### `POST /crew/settings/modify`
@@ -293,7 +292,7 @@ POST /crew/cleanup
 ## Recipes
 
 **A moderation watcher.** Every few seconds, `GET /crew/catches`; when `popups` has one that isn't `decided`, look at
-`what` (the reason, as the popup shows it: a money catch like "sent trick money of $5,000", or a cheat watch catch
+`what` (the reason, as the popup shows it: a kilogram catch like "sent selling dust of -50 kg", or a cheat watch catch
 like "cheat watch: moved at 48 m/s on foot (most 30)") and either ban (`POST /crew/players/remove?id=&ban=1`) or restrict (`POST /crew/players/modify?id=&restrict=1`)
 and look later.
 
