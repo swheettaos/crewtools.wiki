@@ -28,7 +28,7 @@ A=127.0.0.1:8765
 | **Settings** | |
 | [`GET /crew/settings`](#get-crewsettings) | Protected bases and their sizes, the spending cap, cleanup, welcome, server name, new-player switches |
 | [`POST /crew/settings/modify`](#post-crewsettingsmodify) | zone=<Base>&on=0\|1, zone=<Base>&metres=N, cap=N, name=, cleanup=0\|1, cleanupMinutes=N |
-| [`POST /crew/cleanup`](#post-crewcleanup) | The loose-capsule cleanup in one minute (its warning goes to crew chat now) |
+| [`POST /crew/cleanup`](#post-crewcleanup) | The cleanup of loose capsules and recovery boxes in one minute (its warning goes to crew chat now) |
 
 ## Players
 
@@ -246,7 +246,7 @@ Changes the game: needs the `allow-writes` file of the mod serving it.
 | `zone, metres` | Base, number | - | Its radius round the station |
 | `cap` | number | - | The spending cap per 30 minutes |
 | `name` | text | - | Your server name |
-| `cleanup` | 0\|1 | - | The loose-capsule cleanup on or off |
+| `cleanup` | 0\|1 | - | The cleanup of loose capsules and recovery boxes on or off |
 | `cleanupMinutes` | number | - | How often it runs |
 
 **Example**
@@ -267,7 +267,7 @@ POST /crew/settings/modify?zone=North&on=1&metres=200
 
 ### `POST /crew/cleanup`
 
-Start the loose-capsule cleanup in one minute; its warning goes to crew chat now.
+Start the cleanup of loose capsules and recovery boxes in one minute; its warning goes to crew chat now.
 
 **What it's for:** Tidying the world before you save or before an event, without waiting for the timer.
 
